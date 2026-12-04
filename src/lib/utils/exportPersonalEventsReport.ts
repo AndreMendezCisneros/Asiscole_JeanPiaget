@@ -19,9 +19,9 @@ export interface EventsReportInfo {
 const SUMMARY_HEADERS = ['Días\nAsist.', 'Días\nTard.', 'Min.\nTard.', 'Sin\nSalida'];
 const summaryValues = (r: EventRow) => [r.totals.daysPresent, r.totals.daysLate, r.totals.lateMin, r.totals.noDeparture];
 
-/** Columna (0-based) donde empiezan "Cargo" y "Horario" en la franja del empleado. */
-const cargoCol = (days: number) => Math.ceil(days * 0.5);
-const horarioCol = (days: number) => Math.ceil(days * 0.8);
+/** Columna (0-based) donde empiezan "Horario" y "Cargo" en la franja del empleado. */
+const horarioCol = (days: number) => Math.ceil(days * 0.5);
+const cargoCol = (days: number) => Math.ceil(days * 0.7);
 
 type Rgb = [number, number, number];
 const C = {
@@ -153,8 +153,8 @@ export async function exportPersonalEventsPdf(blocks: EventBlock[], info: Events
       strongLine(y);
       const ty = y + 3.1;
       labelValue('Nombre:', row.personal.fullName, margin + 1, ty, 6.8);
-      labelValue('Cargo:', row.personal.position || '—', margin + dayW * cargoCol(n) + 1, ty, 6.8);
       labelValue('Horario:', row.schedule, margin + dayW * horarioCol(n) + 1, ty, 6.8);
+      labelValue('Cargo:', row.personal.position || '—', margin + dayW * cargoCol(n) + 1, ty, 6.8);
       textAt('RESUMEN MENSUAL', sumX + sumW * 2, ty, { size: 5.8, bold: true, color: C.summaryText, align: 'center' });
       y += bandH;
 
@@ -271,8 +271,8 @@ export async function exportPersonalEventsExcel(blocks: EventBlock[], info: Even
       const cCol = cargoCol(n) + 1;
       const hCol = horarioCol(n) + 1;
       band.getCell(1).value = `Nombre:  ${row.personal.fullName}`;
-      band.getCell(cCol).value = `Cargo:  ${row.personal.position || '—'}`;
       band.getCell(hCol).value = `Horario:  ${row.schedule}`;
+      band.getCell(cCol).value = `Cargo:  ${row.personal.position || '—'}`;
       band.getCell(maxDays + 1).value = 'RESUMEN MENSUAL';
       for (let c = 1; c <= lastCol; c++) {
         const cell = band.getCell(c);
