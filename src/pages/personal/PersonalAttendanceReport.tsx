@@ -30,6 +30,11 @@ import { scheduleForDate } from '@/lib/utils/personalSchedule';
 import { summarizePersonalAttendance, totalsOf } from '@/lib/utils/personalReportStats';
 import { addDataSheet, createWorkbook, runExcelExport, saveWorkbook } from '@/lib/utils/excelExport';
 import { PdfReportDocument, buildFilterSubtitle } from '@/lib/utils/pdfReportBuilder';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { buildPersonalEventsGrid } from '@/lib/utils/personalEventsGrid';
+import { exportPersonalEventsExcel, exportPersonalEventsPdf } from '@/lib/utils/exportPersonalEventsReport';
+
+type ReportKind = 'summary' | 'events';
 
 /** Abreviatura por día para la hoja de detalle. */
 const STATUS_SHORT: Record<string, string> = {
@@ -53,6 +58,7 @@ export const PersonalAttendanceReport = () => {
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState<CategoryFilter>('all');
   const [employeeId, setEmployeeId] = useState<number | null>(null);
+  const [kind, setKind] = useState<ReportKind>('summary');
 
   const summary = useMemo(
     () =>
@@ -105,10 +111,12 @@ export const PersonalAttendanceReport = () => {
   }, [search, category, employeeId, from, to]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const pageRows = summary.slice((page - 1) * pageSize, page * pageSize);
-  const subtitle = buildFilterSubtitle([`Del ${from} al ${to}`, category !== 'all' && category,
+  const filterParts = [
+    category !== 'all' && category,
     employeeId !== null && personal.find((p) => p.id === employeeId)?.fullName,
     search.trim() && `Búsqueda: ${search.trim()}`,
-  ]);
+  ];
+  const subtitle = buildFilterSubtitle([`Del ${from} al ${to}`, ...filterParts]);
 
   const summaryRow = (s: (typeof summary)[number]) => ({
     empleado: s.personal.fullName,
@@ -187,6 +195,34 @@ export const PersonalAttendanceReport = () => {
       await saveWorkbook(wb, `reporte-asistencia-personal-${from}-a-${to}.xlsx`);
     });
 
+  const eventsGrid = () =>
+    buildPersonalEventsGrid(
+      summary.map((s) => s.personal),
+      records,
+      talleres,
+      from,
+      to,
+      today,
+      getLimaNow().time,
+      absenceAfterMin,
+    );
+  const eventsInfo = () => ({ period: `${from} ~ ${to}`, today, filters: buildFilterSubtitle(filterParts) });
+  const eventsFile = `reporte-eventos-asistencia-personal-${from}-a-${to}`;
+
+  const handlePdf = () => {
+    if (kind === 'summary') return void exportPdf();
+    void exportPersonalEventsPdf(eventsGrid(), eventsInfo(), `${eventsFile}.pdf`).catch((e) => {
+      console.error(e);
+      toast.error('No se pudo generar el PDF');
+    });
+  };
+  const handleExcel = () => {
+    if (kind === 'summary') return void exportExcel();
+    void runExcelExport('Reporte de eventos de asistencia', () =>
+      exportPersonalEventsExcel(eventsGrid(), eventsInfo(), `${eventsFile}.xlsx`),
+    );
+  };
+
   if (loading) return <PageLoader message="Cargando reporte de asistencias..." />;
 
   return (
@@ -199,11 +235,11 @@ export const PersonalAttendanceReport = () => {
         accent="info"
       >
         <div className="flex gap-2">
-          <Button variant="outline-primary" onClick={() => void exportExcel()} disabled={summary.length === 0}>
+          <Button variant="outline-primary" onClick={handleExcel} disabled={summary.length === 0}>
             <FileSpreadsheet className="mr-2 h-4 w-4" />
             Excel
           </Button>
-          <Button variant="info" onClick={() => void exportPdf()} disabled={summary.length === 0}>
+          <Button variant="info" onClick={handlePdf} disabled={summary.length === 0}>
             <FileDown className="mr-2 h-4 w-4" />
             PDF
           </Button>
@@ -216,7 +252,19 @@ export const PersonalAttendanceReport = () => {
         <StaffKpiStat label="Inasistencias" value={totals.absent} hint="Sin justificar" icon={UserX} tone="accent" />
       </div>
 
-      <StaffToolbar title="Filtros" description="Rango, nombre o categoría">
+      <StaffToolbar title="Filtros" description="Tipo de reporte, rango, nombre o categoría">
+        <div className="space-y-2">
+          <Label htmlFor="par-kind">Tipo de reporte</Label>
+          <Select value={kind} onValueChange={(v) => setKind(v as ReportKind)}>
+            <SelectTrigger id="par-kind">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="summary">Resumen</SelectItem>
+              <SelectItem value="events">Eventos de asistencia</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
         <div className="space-y-2">
           <Label htmlFor="par-from">Desde</Label>
           <Input id="par-from" type="date" value={from} max={to} onChange={(e) => setFrom(e.target.value || from)} />
@@ -239,7 +287,11 @@ export const PersonalAttendanceReport = () => {
       <StaffDataPanel>
         <StaffDataPanelHeader
           title={`Resumen por empleado (${summary.length})`}
-          description="Inasistencias = las del cierre automático + días sin registro. Puntualidad = a tiempo / llegadas."
+          description={
+            kind === 'events'
+              ? 'Eventos de asistencia: descárgalo en PDF o Excel (horas marcadas por día, una fila por empleado). Abajo, el resumen.'
+              : 'Inasistencias = las del cierre automático + días sin registro. Puntualidad = a tiempo / llegadas.'
+          }
         />
         <div className="p-4 pt-0 sm:p-5 sm:pt-0">
           {summary.length === 0 ? (
