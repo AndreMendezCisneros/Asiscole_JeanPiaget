@@ -8,7 +8,7 @@ import { type EventBlock, type EventCellTone, type EventRow } from '@/lib/utils/
 
 export const EVENTS_REPORT_TITLE = 'Reporte de Eventos de Asistencia';
 export const EVENTS_LEGEND =
-  'En cada día: llegada, salida y taller (una hora debajo de otra). I = inasistencia · IJ = inasistencia justificada · - = no le toca · * = salida anticipada sin autorización · naranja = tardanza · Min. Tard. = minutos de tardanza del mes · Sin Salida = días que no marcó salida';
+  'En cada día: llegada, salida y taller (una hora debajo de otra). I = inasistencia · IJ = inasistencia justificada · - = no le toca · * = salida anticipada sin autorización · naranja = tardanza · Min. Tard. = minutos de tardanza del mes · Inasistencias = días con inasistencia sin justificar';
 
 export interface EventsReportInfo {
   period: string;
@@ -16,11 +16,10 @@ export interface EventsReportInfo {
   filters: string;
 }
 
-const SUMMARY_HEADERS = ['Días\nAsist.', 'Días\nTard.', 'Min.\nTard.', 'Sin\nSalida'];
-const summaryValues = (r: EventRow) => [r.totals.daysPresent, r.totals.daysLate, r.totals.lateMin, r.totals.noDeparture];
+const SUMMARY_HEADERS = ['Días\nAsist.', 'Días\nTard.', 'Min.\nTard.', 'Inasis-\ntencias'];
+const summaryValues = (r: EventRow) => [r.totals.daysPresent, r.totals.daysLate, r.totals.lateMin, r.totals.absences];
 
-/** Columna (0-based) donde empiezan "Horario" y "Cargo" en la franja del empleado. */
-const horarioCol = (days: number) => Math.ceil(days * 0.5);
+/** Columna (0-based) donde empieza "Cargo" en la franja del empleado. */
 const cargoCol = (days: number) => Math.ceil(days * 0.7);
 
 type Rgb = [number, number, number];
@@ -108,6 +107,18 @@ export async function exportPersonalEventsPdf(blocks: EventBlock[], info: Events
     const n = block.days.length;
     const dayW = (width - sumW * 4) / Math.max(n, 1);
     const sumX = margin + dayW * n;
+    // "Horario" va pegado al nombre: justo después del nombre más largo del bloque (alineado).
+    pdf.setFont('helvetica', 'bold');
+    pdf.setFontSize(6.8);
+    const nameLabelW = pdf.getTextWidth('Nombre:') + 1;
+    pdf.setFont('helvetica', 'normal');
+    const longestName = Math.max(0, ...block.rows.map((r) => pdf.getTextWidth(r.personal.fullName)));
+    const horarioX = margin + 1 + nameLabelW + longestName + 4;
+    pdf.setFont('helvetica', 'bold');
+    const horarioLabelW = pdf.getTextWidth('Horario:') + 1;
+    pdf.setFont('helvetica', 'normal');
+    const longestSchedule = Math.max(0, ...block.rows.map((r) => pdf.getTextWidth(r.schedule)));
+    const cargoX = Math.max(margin + dayW * cargoCol(n) + 1, horarioX + horarioLabelW + longestSchedule + 6);
 
     const drawHeader = () => {
       if (blocks.length > 1) {
@@ -147,14 +158,14 @@ export async function exportPersonalEventsPdf(blocks: EventBlock[], info: Events
         drawHeader();
       }
 
-      // Franja gris: Nombre / Cargo / Horario / RESUMEN MENSUAL.
+      // Franja gris: Nombre / Horario / Cargo / RESUMEN MENSUAL.
       box(margin, y, dayW * n, bandH, C.band);
       box(sumX, y, sumW * 4, bandH, C.summaryBg);
       strongLine(y);
       const ty = y + 3.1;
       labelValue('Nombre:', row.personal.fullName, margin + 1, ty, 6.8);
-      labelValue('Horario:', row.schedule, margin + dayW * horarioCol(n) + 1, ty, 6.8);
-      labelValue('Cargo:', row.personal.position || '—', margin + dayW * cargoCol(n) + 1, ty, 6.8);
+      labelValue('Horario:', row.schedule, horarioX, ty, 6.8);
+      labelValue('Cargo:', row.personal.position || '—', cargoX, ty, 6.8);
       textAt('RESUMEN MENSUAL', sumX + sumW * 2, ty, { size: 5.8, bold: true, color: C.summaryText, align: 'center' });
       y += bandH;
 
@@ -243,6 +254,9 @@ export async function exportPersonalEventsExcel(blocks: EventBlock[], info: Even
       sheet.getRow(r).getCell(1).font = { bold: true, size: 11, color: { argb: argb(C.navy) } };
       r++;
     }
+    // "Horario" justo después del nombre más largo (cada columna ≈ 7 caracteres en negrita 9).
+    const longestName = Math.max(0, ...block.rows.map((x) => x.personal.fullName.length)) + 'Nombre:  '.length;
+    const horarioColXlsx = Math.min(Math.ceil(longestName / 7) + 1, Math.max(2, n - 4));
     const head = sheet.getRow(r);
     if (!firstHead) firstHead = r;
     head.height = 26;
@@ -268,8 +282,8 @@ export async function exportPersonalEventsExcel(blocks: EventBlock[], info: Even
       // Franja del empleado.
       const band = sheet.getRow(r);
       band.height = 15;
-      const cCol = cargoCol(n) + 1;
-      const hCol = horarioCol(n) + 1;
+      const hCol = horarioColXlsx;
+      const cCol = Math.max(cargoCol(n) + 1, hCol + 3);
       band.getCell(1).value = `Nombre:  ${row.personal.fullName}`;
       band.getCell(hCol).value = `Horario:  ${row.schedule}`;
       band.getCell(cCol).value = `Cargo:  ${row.personal.position || '—'}`;
@@ -283,9 +297,9 @@ export async function exportPersonalEventsExcel(blocks: EventBlock[], info: Even
         cell.border = { top: thick, bottom: thin };
       }
       const merge = (a: number, b: number) => b > a && sheet.mergeCells(r, a, r, b);
-      merge(1, cCol - 1);
-      merge(cCol, hCol - 1);
-      merge(hCol, maxDays);
+      merge(1, hCol - 1);
+      merge(hCol, cCol - 1);
+      merge(cCol, maxDays);
       merge(maxDays + 1, lastCol);
       r++;
 

@@ -21,8 +21,8 @@ export interface EventRowTotals {
   daysLate: number;
   /** Minutos de tardanza sumados. */
   lateMin: number;
-  /** Días pasados con llegada y sin salida marcada. */
-  noDeparture: number;
+  /** Días con inasistencia sin justificar (casillas "I"). */
+  absences: number;
 }
 
 export interface EventRow {
@@ -107,8 +107,8 @@ function buildCell(
 
 const PRESENT = new Set(['A tiempo', 'Tarde', 'Tarde justificada', 'Fuera de horario']);
 
-function rowTotals(p: Personal, records: PersonalArrivalRecord[], today: string): EventRowTotals {
-  const t: EventRowTotals = { daysPresent: 0, daysLate: 0, lateMin: 0, noDeparture: 0 };
+function rowTotals(p: Personal, records: PersonalArrivalRecord[], cells: EventCell[]): EventRowTotals {
+  const t: EventRowTotals = { daysPresent: 0, daysLate: 0, lateMin: 0, absences: cells.filter((c) => c.code === 'I').length };
   for (const r of records) {
     // Igual que "Horas no trabajadas": no cuenta días antes de que lo registraran.
     if (r.personalId !== p.id || r.date < p.createdAt || !PRESENT.has(r.status) || !r.arrivalTime) continue;
@@ -118,7 +118,6 @@ function rowTotals(p: Personal, records: PersonalArrivalRecord[], today: string)
       const entry = r.expectedEntry ?? scheduleForDate(p.schedule, r.date)?.entry ?? null;
       if (entry) t.lateMin += Math.max(0, minutesOf(hhmm(r.arrivalTime) as string) - minutesOf(entry.slice(0, 5)));
     }
-    if (!r.departureTime && r.date < today) t.noDeparture++;
   }
   return t;
 }
@@ -167,10 +166,7 @@ export function buildPersonalEventsGrid(
     const monthRecords = inMonth(records);
 
     const rows: EventRow[] = personal.map((p) => {
-      return {
-        personal: p,
-        schedule: scheduleLabel(p),
-        cells: days.map((d) =>
+      const cells = days.map((d) =>
           buildCell(
             p,
             d.date,
@@ -180,9 +176,8 @@ export function buildPersonalEventsGrid(
             nowHHmm,
             absenceAfterMin,
           ),
-        ),
-        totals: rowTotals(p, monthRecords, today),
-      };
+      );
+      return { personal: p, schedule: scheduleLabel(p), cells, totals: rowTotals(p, monthRecords, cells) };
     });
     return { month, from: range.from, to: range.to, days, rows };
   });

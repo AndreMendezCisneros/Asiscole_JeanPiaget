@@ -104,18 +104,18 @@ describe('buildPersonalEventsGrid', () => {
     );
     expect(blocks.map((b) => b.month)).toEqual(['2026-10', '2026-11']);
     expect(blocks[0].days.map((d) => d.day)).toEqual(['30', '31']);
-    expect(blocks[0].rows[0].totals).toEqual({ daysPresent: 1, daysLate: 0, lateMin: 0, noDeparture: 0 });
-    expect(blocks[1].rows[0].totals).toEqual({ daysPresent: 1, daysLate: 1, lateMin: 10, noDeparture: 0 });
+    expect(blocks[0].rows[0].totals).toEqual({ daysPresent: 1, daysLate: 0, lateMin: 0, absences: 0 });
+    expect(blocks[1].rows[0].totals).toEqual({ daysPresent: 1, daysLate: 1, lateMin: 10, absences: 0 });
   });
 
-  it('totales: tardanza en minutos, sin salida, faltas no cuentan como asistencia', () => {
+  it('totales: tardanza en minutos, inasistencias, faltas no cuentan como asistencia', () => {
     const [block] = grid([
       rec('2026-11-02', { arrivalTime: '07:25', status: 'Tarde', departureTime: null }),
       rec('2026-11-03', { arrivalTime: '07:05:00', status: 'Tarde justificada' }),
       rec('2026-11-04', { arrivalTime: null, departureTime: null, status: 'Falta' }),
       rec('2026-11-05'),
     ]);
-    expect(block.rows[0].totals).toEqual({ daysPresent: 3, daysLate: 2, lateMin: 30, noDeparture: 1 });
+    expect(block.rows[0].totals).toEqual({ daysPresent: 3, daysLate: 2, lateMin: 30, absences: 2 });
   });
 
   it('horario del empleado', () => {
