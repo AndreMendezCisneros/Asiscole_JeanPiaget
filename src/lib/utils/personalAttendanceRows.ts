@@ -1,5 +1,5 @@
 import type { HorarioDia, Personal, PersonalArrivalRecord } from '@/types/personal';
-import { DEFAULT_ABSENCE_AFTER_MIN, minutesOf, scheduleForDate } from './personalSchedule';
+import { DEFAULT_ABSENCE_AFTER_MIN, minutesOf, workScheduleFor } from './personalSchedule';
 
 /** Situación de un empleado en un día, combinando su horario con el registro. */
 export type PersonalDayStatus =
@@ -71,7 +71,7 @@ export function buildPersonalDayRows(
 ): PersonalDayRow[] {
   const byPersonal = new Map(records.filter((r) => r.date === date).map((r) => [r.personalId, r]));
   return personal.map((p) => {
-    const horario = scheduleForDate(p.schedule, date);
+    const horario = workScheduleFor(p, date);
     const record = byPersonal.get(p.id) ?? null;
     return {
       personal: p,

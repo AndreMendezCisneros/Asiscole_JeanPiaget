@@ -10,6 +10,7 @@ import type {
 } from '@/types/personal';
 import { validateSchedule } from '@/lib/utils/personalSchedule';
 import { formatDateKeyLima } from '@/lib/utils/limaDateTime';
+import { fetchNonSchoolDays } from './schoolCalendarService';
 
 const SELECT_COLS =
   'id_personal, codigo_barras, nombre_completo, categoria, cargo, fecha_nacimiento, direccion, telefono, email, foto_perfil, activo, fecha_creacion, personal_horario(id_personal, dia_semana, hora_entrada, hora_salida)';
@@ -103,9 +104,15 @@ export const personalService = {
     let q = supabase.from('personal').select(SELECT_COLS).order('nombre_completo', { ascending: true });
     if (filters?.active !== undefined) q = q.eq('activo', filters.active);
     if (filters?.category) q = q.eq('categoria', filters.category);
-    const { data, error } = await q;
+    const [{ data, error }, holidays] = await Promise.all([q, fetchNonSchoolDays('2000-01-01', '2100-12-31')]);
     if (error) return { personal: [], error: errorMessage(error, 'No se pudo cargar el personal') };
-    return { personal: ((data ?? []) as unknown as PersonalDB[]).map(mapPersonalRow), error: null };
+    return {
+      personal: ((data ?? []) as unknown as PersonalDB[]).map((row) => ({
+        ...mapPersonalRow(row),
+        nonWorkingDates: holidays,
+      })),
+      error: null,
+    };
   },
 
   /** Busca un empleado activo por DNI (carnet). Tolera ceros a la izquierda perdidos. */

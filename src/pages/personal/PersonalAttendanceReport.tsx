@@ -26,7 +26,7 @@ import { computeOvertime } from '@/lib/utils/personalOvertime';
 import { personalTallerService } from '@/lib/services/personalTallerService';
 import type { PersonalTallerRecord } from '@/types/personal';
 import { dateKeysBetween, monthStartOf, resolveDayStatus } from '@/lib/utils/personalAttendanceRows';
-import { scheduleForDate } from '@/lib/utils/personalSchedule';
+import { workScheduleFor } from '@/lib/utils/personalSchedule';
 import { summarizePersonalAttendance, totalsOf } from '@/lib/utils/personalReportStats';
 import { addDataSheet, createWorkbook, runExcelExport, saveWorkbook } from '@/lib/utils/excelExport';
 import { PdfReportDocument, buildFilterSubtitle } from '@/lib/utils/pdfReportBuilder';
@@ -186,8 +186,9 @@ export const PersonalAttendanceReport = () => {
           s.personal.fullName,
           ...days.map((d) => {
             if (d < s.personal.createdAt) return '';
+            if (s.personal.nonWorkingDates?.has(d) && !byKey.has(`${s.personal.id}|${d}`)) return ''; // feriado
             const record = byKey.get(`${s.personal.id}|${d}`) ?? null;
-            const status = resolveDayStatus(scheduleForDate(s.personal.schedule, d), record, d, today, '23:59');
+            const status = resolveDayStatus(workScheduleFor(s.personal, d), record, d, today, '23:59');
             return STATUS_SHORT[status] ?? '';
           }),
         ]),

@@ -1,6 +1,6 @@
 import type { Personal, PersonalArrivalRecord } from '@/types/personal';
 import type { PersonalIncident } from '@/lib/services/personalIncidentsService';
-import { scheduleForDate } from './personalSchedule';
+import { workScheduleFor } from './personalSchedule';
 import { dateKeysBetween } from './personalAttendanceRows';
 
 export interface PersonalAttendanceSummary {
@@ -56,7 +56,7 @@ export function summarizePersonalAttendance(
       if (r.departureType === 'Anticipada') s.earlyDepartures++;
     }
     for (const date of days) {
-      if (date < p.createdAt || !scheduleForDate(p.schedule, date)) continue;
+      if (date < p.createdAt || !workScheduleFor(p, date)) continue;
       s.scheduledDays++;
       if (date < today && !byKey.has(`${p.id}|${date}`)) s.noRecord++;
     }

@@ -1,6 +1,6 @@
 import type { Personal, PersonalArrivalRecord, PersonalTallerRecord } from '@/types/personal';
 import { dateKeysBetween, resolveDayStatus } from './personalAttendanceRows';
-import { DEFAULT_ABSENCE_AFTER_MIN, isoWeekdayOf, minutesOf, scheduleForDate } from './personalSchedule';
+import { DEFAULT_ABSENCE_AFTER_MIN, isoWeekdayOf, minutesOf, scheduleForDate, workScheduleFor } from './personalSchedule';
 import { monthRangeWithin, monthsBetween } from './personalWorkedTime';
 
 /** Color de la casilla del día. */
@@ -87,7 +87,7 @@ function buildCell(
   absenceAfterMin: number,
 ): EventCell {
   if (date < p.createdAt) return { marks: [], code: '', tone: 'empty' };
-  const horario = scheduleForDate(p.schedule, date);
+  const horario = workScheduleFor(p, date);
   const status = resolveDayStatus(horario, record, date, today, nowHHmm, absenceAfterMin);
   const marks = dayMarks(record, talleres);
 
@@ -101,6 +101,7 @@ function buildCell(
   if (marks.length > 0) return { marks, code: '', tone: tone === 'off' ? 'normal' : tone };
   if (status === 'Falta') return { marks, code: 'I', tone };
   if (status === 'Falta justificada') return { marks, code: 'IJ', tone };
+  if (p.nonWorkingDates?.has(date)) return { marks, code: '', tone: 'empty' }; // feriado: en blanco
   if (status === 'No le toca') return { marks, code: '-', tone };
   return { marks, code: '', tone: 'empty' };
 }

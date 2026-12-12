@@ -71,6 +71,16 @@ describe('buildPersonalEventsGrid', () => {
     expect(block.rows[0].cells[1]).toMatchObject({ marks: [], code: 'IJ', tone: 'justified' });
   });
 
+  it('feriado sin registro → en blanco (no I ni IJ); si vino, se ve su marca', () => {
+    const p = { ...base, nonWorkingDates: new Set(['2026-11-03', '2026-11-04']) };
+    const [block] = grid([rec('2026-11-04')], [], '2026-11-02', '2026-11-06', p);
+    expect(block.rows[0].cells[1]).toEqual({ marks: [], code: '', tone: 'empty' });
+    expect(block.rows[0].cells[2].marks).toEqual(['07:00', '14:00']);
+    expect(block.rows[0].totals.absences).toBe(3); // 2, 5 y 6 de nov.; el feriado no cuenta
+    const [lost] = computeLostTime([p], [rec('2026-11-04')], '2026-11-02', '2026-11-06', TODAY, '10:00');
+    expect(lost.absenceDays).toBe(3);
+  });
+
   it('falta automática sin hora → I; falta con hora real muestra la hora', () => {
     const [block] = grid([
       rec('2026-11-02', { arrivalTime: null, departureTime: null, status: 'Falta' }),

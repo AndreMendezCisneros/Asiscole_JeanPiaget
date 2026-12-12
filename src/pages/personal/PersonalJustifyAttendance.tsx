@@ -37,7 +37,7 @@ import { useTablePagination } from '@/hooks/useTablePagination';
 import { TABLE_PAGE_SIZE } from '@/lib/constants/tablePagination';
 import { getLimaNow } from '@/lib/utils/limaDateTime';
 import { MIN_JUSTIFICATION_REASON_LENGTH } from '@/lib/utils/attendanceJustification';
-import { scheduleForDate } from '@/lib/utils/personalSchedule';
+import { workScheduleFor } from '@/lib/utils/personalSchedule';
 import {
   dateKeysBetween,
   monthStartOf,
@@ -100,7 +100,7 @@ export const PersonalJustifyAttendance = () => {
     for (const date of dateKeysBetween(from, to)) {
       if (date > now.date) continue;
       for (const p of personal) {
-        const horario = scheduleForDate(p.schedule, date);
+        const horario = workScheduleFor(p, date);
         if (date < p.createdAt || !horario || recordKey.has(`${p.id}|${date}`)) continue;
         if (resolveDayStatus(horario, null, date, now.date, now.time, absenceAfterMin) !== 'Falta') continue;
         items.push({

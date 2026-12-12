@@ -48,6 +48,8 @@ export interface Personal {
   createdAt: string;
   /** Solo los días que asiste. */
   schedule: HorarioDia[];
+  /** Feriados (calendario_no_lectivo): no se le exige asistencia, la casilla queda vacía. */
+  nonWorkingDates?: ReadonlySet<string>;
 }
 
 export interface PersonalDB {

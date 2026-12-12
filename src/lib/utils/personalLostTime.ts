@@ -1,5 +1,5 @@
 import type { Personal, PersonalArrivalRecord } from '@/types/personal';
-import { DEFAULT_ABSENCE_AFTER_MIN, minutesOf, scheduleForDate } from './personalSchedule';
+import { DEFAULT_ABSENCE_AFTER_MIN, minutesOf, workScheduleFor } from './personalSchedule';
 import { dateKeysBetween, resolveDayStatus } from './personalAttendanceRows';
 
 /** Motivo por el que se pierde tiempo de trabajo en un día. */
@@ -87,7 +87,7 @@ export function computeLostTime(
     for (const date of days) {
       if (date < p.createdAt) continue;
       const record = byKey.get(`${p.id}|${date}`) ?? null;
-      const horario = scheduleForDate(p.schedule, date);
+      const horario = workScheduleFor(p, date);
       const entry = record?.expectedEntry ?? horario?.entry ?? null;
       if (!entry) continue; // no le toca (o fuera de horario): no hay jornada que perder
       const exit = record?.departureTime ? record.expectedExit ?? horario?.exit ?? null : horario?.exit ?? record?.expectedExit ?? null;

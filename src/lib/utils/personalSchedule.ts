@@ -23,6 +23,18 @@ export function scheduleForDate(schedule: HorarioDia[], dateKey: string): Horari
   return schedule.find((h) => h.day === day) ?? null;
 }
 
+/**
+ * Horario exigible ese día: null si no le toca o si es feriado. Usar para decidir
+ * inasistencias (día sin registro); un registro real de ese día se muestra igual.
+ */
+export function workScheduleFor(
+  p: { schedule: HorarioDia[]; nonWorkingDates?: ReadonlySet<string> },
+  dateKey: string,
+): HorarioDia | null {
+  if (p.nonWorkingDates?.has(dateKey.slice(0, 10))) return null;
+  return scheduleForDate(p.schedule, dateKey);
+}
+
 /** Minutos sin marcar después de su entrada para quedar como inasistencia (configurable). */
 export const DEFAULT_ABSENCE_AFTER_MIN = 120;
 
